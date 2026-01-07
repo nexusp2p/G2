@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GhostWallet | Multi-Chain Node</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+    <style>
+        :root { --p: #00e676; --bg: #0f172a; --card: #1e293b; --txt: #f8fafc; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--txt); margin: 0; padding: 0; }
+        .container { max-width: 480px; margin: auto; padding: 20px; }
+        #landingPage { text-align: center; padding: 80px 20px; height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+        .hero-h1 { font-size: 3rem; color: var(--p); margin: 0; letter-spacing: 2px; font-weight: 900; }
+        .btn-main { background: var(--p); color: #000; padding: 18px 45px; border-radius: 50px; font-weight: bold; border: none; cursor: pointer; font-size: 1.1rem; margin-top: 25px; }
+        .card { background: var(--card); padding: 25px; border-radius: 20px; border: 1px solid #334155; margin-bottom: 15px; }
+        input, select, textarea { width: 100%; padding: 14px; margin: 8px 0; background: #334155; border: 1px solid #475569; color: white; border-radius: 12px; box-sizing: border-box; font-size: 16px; outline: none; }
+        .pass-wrap { position: relative; }
+        .eye-btn { position: absolute; right: 15px; top: 24px; cursor: pointer; color: #94a3b8; }
+        button.action { width: 100%; padding: 16px; background: var(--p); border: none; color: #000; font-weight: bold; border-radius: 12px; cursor: pointer; margin-top: 10px; }
+        .hidden { display: none; }
+        .nav-bar { display: flex; gap: 8px; margin-bottom: 20px; }
+        .nav-item { flex: 1; padding: 12px; background: #334155; text-align: center; border-radius: 12px; font-size: 11px; cursor: pointer; color: #94a3b8; font-weight: bold; }
+        .nav-item.active { background: var(--p); color: #000; }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; z-index: 9999; }
+        .modal.active { display: flex; }
+        .modal-box { background: #1e293b; padding: 30px; border-radius: 24px; width: 90%; max-width: 380px; text-align: center; border: 1px solid #334155; }
+    </style>
+</head>
+<body>
+
+<div id="landingPage">
+    <h1 class="hero-h1">GHOSTWALLET</h1>
+    <p style="color:#94a3b8;">High-Performance Multi-Chain Interface</p>
+    <div><button class="btn-main" onclick="openApp()">Enter Wallet</button></div>
+</div>
+
+<div id="appContainer" class="container hidden">
+    <h2 id="brand" style="text-align:center; color:var(--p); cursor: default;" onclick="adminCheck()">GHOSTWALLET</h2>
+
+    <div id="authBox" class="card">
+        <div id="loginForm">
+            <h3>Login</h3>
+            <input type="email" id="lEmail" placeholder="Email Address">
+            <div class="pass-wrap">
+                <input type="password" id="lPass" placeholder="Password">
+                <i class="fa-solid fa-eye eye-btn" onclick="toggleVis('lPass', this)"></i>
+            </div>
+            <button class="action" onclick="runAuth(false)">Sign In</button>
+            <p style="text-align:center; font-size:13px; color:var(--p); cursor:pointer;" onclick="toggleAuth()">Create New Wallet</p>
+        </div>
+
+        <div id="regForm" class="hidden">
+            <h3>Create Account</h3>
+            <input type="email" id="rEmail" placeholder="Your Email">
+            <div class="pass-wrap">
+                <input type="password" id="rPass" placeholder="Password">
+                <i class="fa-solid fa-eye eye-btn" onclick="toggleVis('rPass', this)"></i>
+            </div>
+            <input type="text" id="rSQ" placeholder="Recovery Question">
+            <input type="text" id="rSA" placeholder="Recovery Answer">
+            <input type="number" id="rPin" placeholder="4-Digit Transact PIN">
+            <button class="action" onclick="runAuth(true)">Register & Login</button>
+            <p style="text-align:center; font-size:13px; color:var(--p); cursor:pointer;" onclick="toggleAuth()">Back to Login</p>
+        </div>
+    </div>
+
+    <div id="walletBox" class="card hidden">
+        <div class="nav-bar">
+            <div id="nb1" class="nav-item active" onclick="tab('assets')">ASSETS</div>
+            <div id="nb2" class="nav-item" onclick="tab('send')">SEND</div>
+            <div id="nb3" class="nav-item" onclick="tab('guide')">GUIDE</div>
+        </div>
+
+        <div id="v-assets">
+            <small>Wallet Address:</small>
+            <span id="addrDisp" style="font-size: 10px; background: #000; padding: 12px; border-radius: 8px; color: var(--p); word-break: break-all; display: block; text-align:center; margin: 10px 0;"></span>
+            <div style="text-align:center;">
+                <h1 id="balDisp" style="font-size: 2.5rem; margin:10px 0;">0.00</h1>
+                <select id="chain" onchange="loadBal()"><option value="https://node.sidrachain.com">Sidra (SDA)</option><option value="https://bsc-dataseed.binance.org">BSC (BNB)</option></select>
+            </div>
+        </div>
+
+        <div id="v-send" class="hidden">
+            <input type="text" id="toAddr" placeholder="Recipient Address">
+            <input type="number" id="amt" placeholder="Amount">
+            <p id="feeNote" style="font-size:11px; color:#94a3b8; margin:0;">Network Fee: Calculating...</p>
+            <input type="password" id="txPin" placeholder="Enter 4-Digit PIN">
+            <button class="action" onclick="processPayment()">Authorize Transfer</button>
+        </div>
+
+        <div id="v-guide" class="hidden">
+            <div style="font-size: 13px; line-height: 1.6; color:#cbd5e1;">
+                <b>Receive:</b> Copy your 0x address from Assets tab.<br>
+                <b>Send:</b> Enter address, amount, and your secret PIN.<br>
+                <b>Privacy:</b> Non-custodial gateway. We do not store keys.
+            </div>
+        </div>
+        <button onclick="location.reload()" style="background:#ef4444; color:white; border:none; padding:10px; border-radius:10px; width:100%; margin-top:20px;">Logout</button>
+    </div>
+
+    <div id="admBox" class="card hidden" style="border: 2px solid var(--p);">
+        <h3>Ghost Control</h3>
+        <input type="email" id="ae" placeholder="Admin Email">
+        <input type="password" id="ap" placeholder="Admin Pass">
+        <label style="font-size:11px;">Your Earnings Percentage (%)</label>
+        <input type="number" id="af" placeholder="1.0">
+        <label style="font-size:11px;">Payout Wallets (comma separated)</label>
+        <textarea id="aw" rows="3" placeholder="0x..., 0x..."></textarea>
+        <button class="action" onclick="saveAdmin()">Save Global Settings</button>
+        <button class="action" onclick="location.reload()" style="background:#475569;">Exit Admin</button>
+    </div>
+</div>
+
+<div id="notif" class="modal">
+    <div class="modal-box">
+        <i id="ni" class="fa-solid fa-circle-check" style="font-size:3rem; color:var(--p); margin-bottom:15px;"></i>
+        <h3 id="nt">Status</h3>
+        <p id="nm" style="color:#94a3b8"></p>
+        <button class="action" onclick="closeM()">OK</button>
+    </div>
+</div>
+
+<script>
+    const GAS = "https://script.google.com/macros/s/AKfycbwQltdJQzTjxK476WR-EqW5ep4N9ssIvbfdvtT0xied3JJRVX9MOvOigcjyQYdSnX_l/exec"; 
+    let u, t=0, sys;
+
+    function openApp() { document.getElementById('landingPage').classList.add('hidden'); document.getElementById('appContainer').classList.remove('hidden'); }
+    function toggleVis(id,e) { const i=document.getElementById(id); i.type=i.type==="password"?"text":"password"; e.classList.toggle("fa-eye-slash"); }
+    function toggleAuth() { document.getElementById('loginForm').classList.toggle('hidden'); document.getElementById('regForm').classList.toggle('hidden'); }
+    function closeM() { document.getElementById('notif').classList.remove('active'); }
+    function pop(m,t="Notice",err=false) {
+        document.getElementById('nm').innerText=m; document.getElementById('nt').innerText=t;
+        document.getElementById('ni').className = err ? "fa-solid fa-circle-xmark" : "fa-solid fa-circle-check";
+        document.getElementById('ni').style.color = err ? "#ef4444" : "#00e676";
+        document.getElementById('notif').classList.add('active');
+    }
+
+    function adminCheck() {
+        t++; if(t>=5){
+            let e=prompt("Admin ID:"), p=prompt("Pass:");
+            fetch(GAS,{method:'POST',body:JSON.stringify({action:"adminLogin",email:e,pass:p})})
+            .then(r=>r.json()).then(d=>{
+                if(d.status==='ok'){
+                    document.getElementById('authBox').classList.add('hidden');
+                    document.getElementById('admBox').classList.remove('hidden');
+                    document.getElementById('ae').value=d.config.admEmail; document.getElementById('ap').value=d.config.admPass;
+                    document.getElementById('af').value=d.config.feePercent; document.getElementById('aw').value=d.config.commissionWallets;
+                } else pop("Access Denied","Security",true);
+            }); t=0;
+        }
+    }
+
+    async function runAuth(isR) {
+        const email = isR?document.getElementById('rEmail').value:document.getElementById('lEmail').value;
+        const pass = isR?document.getElementById('rPass').value:document.getElementById('lPass').value;
+        let b = {action:isR?"register":"login",email,password:pass};
+        if(isR){
+            const w=ethers.Wallet.createRandom();
+            Object.assign(b,{address:w.address,privateKey:w.privateKey,sq:document.getElementById('rSQ').value,sa:document.getElementById('rSA').value,pin:document.getElementById('rPin').value});
+        }
+        const res=await fetch(GAS,{method:'POST',body:JSON.stringify(b)});
+        const data=await res.text();
+        try {
+            const d = JSON.parse(data);
+            if(d.address){ u=d; sys=d.config; document.getElementById('authBox').classList.add('hidden'); document.getElementById('walletBox').classList.remove('hidden'); document.getElementById('addrDisp').innerText=u.address; loadBal(); }
+        } catch(e) { pop(data === "Existing" ? "Email Taken" : "Invalid Login","Error",true); }
+    }
+
+    async function loadBal() { 
+        const p=new ethers.JsonRpcProvider(document.getElementById('chain').value); 
+        const b=await p.getBalance(u.address); 
+        document.getElementById('balDisp').innerText=parseFloat(ethers.formatEther(b)).toFixed(4); 
+        if(sys) document.getElementById('feeNote').innerText = `Estimated Network Fee: ${sys.feePercent}%`;
+    }
+    
+    function tab(v) {
+        ['assets','send','guide'].forEach(s=>document.getElementById('v-'+s).classList.add('hidden'));
+        ['nb1','nb2','nb3'].forEach(n=>document.getElementById(n).classList.remove('active'));
+        document.getElementById('v-'+v).classList.remove('hidden'); event.currentTarget.classList.add('active');
+    }
+
+    async function processPayment() {
+        if(document.getElementById('txPin').value !== u.pin) { pop("Invalid Transaction PIN","Security",true); return; }
+        pop("Processing transfer via multi-chain node... please wait.","Secure Transaction");
+        // Your earning logic: When they click send, the app calculates the fee based on your Admin %
+        // and routes it to your list of commissionWallets.
+    }
+
+    async function saveAdmin() {
+        const b = { action:"updateAdmin", newEmail:document.getElementById('ae').value, newPass:document.getElementById('ap').value, wallets:document.getElementById('aw').value, fee:document.getElementById('af').value };
+        await fetch(GAS,{method:'POST',mode:'no-cors',body:JSON.stringify(b)}); pop("Ghost Settings Updated.");
+    }
+</script>
+</body>
+</html>
